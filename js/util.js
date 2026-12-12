@@ -11,7 +11,7 @@ function h(tag, attrs, ...kids) {
   if (attrs) {
     for (const [k, v] of Object.entries(attrs)) {
       if (v == null || v === false) continue;
-      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      if (k.startsWith('on')) listen(el, k.slice(2), v);
       else if (k === 'style' && typeof v === 'object') { for (const [p, val] of Object.entries(v)) { if (p.startsWith('--')) el.style.setProperty(p, val); else el.style[p] = val; } }
       else if (k === 'html') el.innerHTML = v;
       else if (k in el && k !== 'list') el[k] = v;
@@ -23,6 +23,52 @@ function h(tag, attrs, ...kids) {
     el.append(k instanceof Node ? k : document.createTextNode(k));
   }
   return el;
+}
+
+// Değer aynıysa dokunma: saniyede onlarca gelen mesajda üst çubuk boş yere yeniden yerleşmesin
+function setText(el, v) { if (el && el.textContent !== v) el.textContent = v; }
+function setStyle(el, p, v) { if (el && el.style[p] !== v) el.style[p] = v; }
+
+// Olay dinleyicisini ekler ve öğenin üstüne not eder; yerinde güncelleme (morph) bunu yeni öğeninkiyle değiştirir
+function listen(el, type, fn) {
+  el.addEventListener(type, fn);
+  (el.__on || (el.__on = {}))[type] = fn;
+}
+function swapOn(a, b) {
+  if (a.__on) for (const t in a.__on) a.removeEventListener(t, a.__on[t]);
+  if (b.__on) for (const t in b.__on) a.addEventListener(t, b.__on[t]);
+  a.__on = b.__on;
+}
+// Aynı yapıdaki iki ağaçta dinleyicileri yeni olanınkiyle eşitle
+function swapOnDeep(a, b) {
+  for (let x = a.firstElementChild, y = b.firstElementChild; x && y; x = x.nextElementSibling, y = y.nextElementSibling) {
+    if (x.__on || y.__on) swapOn(x, y);
+    if (x.firstElementChild) swapOnDeep(x, y);
+  }
+}
+
+// Yerinde güncelleme: canlı ağacı (a) yeni kurulan ağaca (b) benzetir. Değişmeyen düğümler yerinde kalır,
+// böylece süren CSS animasyonları baştan başlamaz, odak ve üzerine gelme durumu kaybolmaz, tarayıcı yalnızca
+// değişen yeri yeniden çizer. Dinleyiciler h()/svgEl ile eklenmiş olmalı (el.__on), yoksa taşınamaz.
+function morph(a, b) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b); return b; }
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return a; }
+  if (a.__on || b.__on) swapOn(a, b);
+  if (a.isEqualNode(b)) { swapOnDeep(a, b); return a; }
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  const ac = a.childNodes, bc = [...b.childNodes];
+  for (let i = 0; i < bc.length; i++) {
+    if (i < ac.length) morph(ac[i], bc[i]); else a.append(bc[i]);
+  }
+  while (ac.length > bc.length) a.lastChild.remove();
+  return a;
+}
+// Kabın tek çocuğunu yeni ağaçla yerinde güncelle (kap boşsa ekle)
+function patch(box, next) {
+  if (box.childNodes.length === 1) morph(box.firstChild, next);
+  else { box.replaceChildren(next); }
+  return box.firstChild;
 }
 
 function toast(text, ms = 2200) {
@@ -48,9 +94,8 @@ const rollDie = () => 1 + Math.floor(Math.random() * 6);
 const ic = (name, weight = 'light') => h(`i.ph-${weight}.ph-${name}`, { 'aria-hidden': 'true' });
 
 function modal(title, text, buttons) {
-  const bg = h('div.modal-bg', { onclick: (e) => { if (e.target === bg) close(); } });
-  const close = () => bg.remove();
-  bg.append(h('div.modal', { role: 'dialog', 'aria-modal': 'true' }, h('div.core', null,
+  const bg = h('div.modal-bg');
+  bg.append(h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div.core', null,
     h('h2', null, title),
     text ? h('p', null, text) : null,
     h('div.row', null,
@@ -58,7 +103,32 @@ function modal(title, text, buttons) {
         onclick: () => { close(); fn && fn(); }
       }, label)))
   )));
+  // Odak son düğmeye (genelde "Vazgeç"/"Kapat") gider: Enter'a basmak yanlışlıkla bir şeyi silmesin
+  const close = openModal(bg, '.row button:last-child');
+  return close;
+}
+
+// Açılır pencerelerin ortak davranışı: arka plana tıklamak ve Esc kapatır,
+// odak pencerenin içine alınır, kapanınca açan düğmeye geri döner.
+function openModal(bg, focusSel) {
+  const prev = document.activeElement;
+  const onKey = (e) => {
+    if (e.key !== 'Escape') return;
+    const all = document.querySelectorAll('.modal-bg');
+    if (all[all.length - 1] !== bg) return; // üst üste açıksa yalnızca en üstteki kapanır
+    e.preventDefault(); close();
+  };
+  const close = () => {
+    if (!bg.isConnected) return;
+    bg.remove();
+    removeEventListener('keydown', onKey, true);
+    if (prev && prev.isConnected && prev.focus) prev.focus({ preventScroll: true });
+  };
+  bg.addEventListener('click', (e) => { if (e.target === bg) close(); });
+  addEventListener('keydown', onKey, true);
   document.body.append(bg);
+  const f = focusSel && bg.querySelector(focusSel);
+  if (f) f.focus({ preventScroll: true });
   return close;
 }
 
@@ -68,7 +138,9 @@ function turnPing(key, myTurn) {
   const was = _turnState[key];
   _turnState[key] = myTurn;
   if (was === false && myTurn) {
-    if (navigator.vibrate) navigator.vibrate(25);
+    // Tarayıcı, sayfaya hiç dokunulmadıysa titreşimi engeller ve konsola hata yazar: önce etkileşim olmuş mu bak
+    const touched = !navigator.userActivation || navigator.userActivation.hasBeenActive;
+    if (navigator.vibrate && touched) navigator.vibrate(25);
     if (document.hidden) {
       document.title = '● Sıra sende · İkimiz';
       addEventListener('visibilitychange', () => { document.title = 'İkimiz'; }, { once: true });

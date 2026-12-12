@@ -519,7 +519,8 @@
       ctx = cv.getContext('2d');
       cv.addEventListener('pointerdown', (ev) => { dragging = true; cv.setPointerCapture(ev.pointerId); pointer(ev); });
       cv.addEventListener('pointermove', (ev) => { if (dragging) pointer(ev); });
-      cv.addEventListener('pointerup', () => { dragging = false; });
+      // Dokunma tarayıcıya geçerse (kaydırma, sistem hareketi) nişan takılı kalmasın
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(t, () => { dragging = false; });
       statusBox = h('div.shell');
       ctlBox = h('div.spear-ctl');
       el.append(h('div.game.spear', null, statusBox, h('div.spear-frame', null, cv), ctlBox));

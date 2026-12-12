@@ -96,7 +96,6 @@
 
   function render() {
     const st = G();
-    el.innerHTML = '';
     const me = A.seat, myTurn = st.turn === me && st.winner == null;
     const moves = myTurn ? allMoves(st.board, me) : [];
     const movable = new Set(moves.map((m) => key(...m.from)));
@@ -133,7 +132,8 @@
       grid.append(sq);
     }
 
-    el.append(h('div.game', null,
+    // Yerinde güncelleme: kareler ve ahşap doku yerinde kalır, yalnızca seçim, hedef ve taşlar değişir
+    patch(el, h('div.game', null,
       h('div.shell', null, h('div.core.status', null,
         h('span' + (myTurn ? '.your-turn' : ''), null, text), h('span.spacer'),
         h('span.score', null, `${A.nameOf(0)} ${count(0)} taş, ${A.nameOf(1)} ${count(1)} taş · Skor ${st.score[0]}-${st.score[1]}`),

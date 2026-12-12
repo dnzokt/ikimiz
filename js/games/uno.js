@@ -70,15 +70,17 @@
   }
 
   function chooseColor(fn) {
-    const bg = h('div.modal-bg');
-    const close = () => bg.remove();
-    bg.append(h('div.modal', { role: 'dialog', 'aria-modal': 'true' }, h('div.core', null,
+    if (document.querySelector('.uno-pick')) return; // çift tıklamada ikinci pencere açılmasın
+    const bg = h('div.modal-bg.uno-pick');
+    bg.append(h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Renk seç' }, h('div.core', null,
       h('h2', null, 'Renk seç'),
       h('div.uno-colors', null, COLORS.map((c) => h('button', {
         style: { background: CHEX[c], borderColor: CHEX[c] }, 'aria-label': CNAME[c],
         onclick: () => { close(); fn(c); },
-      }, CNAME[c]))))));
-    document.body.append(bg);
+      }, CNAME[c]))),
+      // Yanlışlıkla joker'e dokunulduysa geri alınabilsin (Esc ve arka plan da kapatır)
+      h('button.uno-cancel', { type: 'button', onclick: () => close() }, 'Vazgeç'))));
+    const close = openModal(bg, '.uno-colors button');
   }
 
   function render() {
@@ -108,7 +110,8 @@
     el.append(h('div.game', null,
       h('div.shell', null, h('div.core.status', null,
         h('span' + (myTurn ? '.your-turn' : ''), null, text), h('span.spacer'),
-        h('span.score', null, `Renk: `, h('b', { style: { color: CHEX[st.color] === '#ecd407' ? '#a68f00' : CHEX[st.color] } }, CNAME[st.color]),
+        // Renk adı her temada okunur kalsın: renk yazıya değil yanındaki küçük yuvarlağa verilir
+        h('span.score', null, `Renk: `, h('b.uno-cname', { style: { '--c': CHEX[st.color] } }, CNAME[st.color]),
           ` · Kart ${A.nameOf(0)} ${st.hands[0].length}, ${A.nameOf(1)} ${st.hands[1].length} · Skor ${st.score[0]}-${st.score[1]}`),
         statusMark(A, 'uno'),
         h('button', { 'aria-label': 'Baştan başla', title: 'Baştan başla',
@@ -251,13 +254,25 @@
     [0, 1].forEach((s) => { if (snap.uno[s] && !p.uno[s]) unoPop(A.nameOf(s)); });
   }
 
+  // Kart şu an oynanabilir mi: sıra bende, el bitmemiş, çektiysem yalnızca çektiğim kart
+  function legal(st, id) {
+    const me = A.seat;
+    const card = st.hands[me].find((c) => c.id === id);
+    if (!card || st.turn !== me || st.winner != null) return null;
+    if (st.drawn != null && st.drawn !== id) return null;
+    return playable(st, card) ? card : null;
+  }
+
   function play(id) {
-    const st = clone(G());
     const me = A.seat, op = 1 - me;
-    const idx = st.hands[me].findIndex((c) => c.id === id);
-    const card = st.hands[me][idx];
-    if (!card || !playable(st, card)) return;
+    const first = legal(G(), id);
+    if (!first) return;
     const finish = (color) => {
+      // Renk seçilirken karşı taraf "UNO yakala" ya da "yeni el" yapmış olabilir: durum o an yeniden okunur
+      const st = clone(G());
+      const card = legal(st, id);
+      if (!card) return;
+      const idx = st.hands[me].indexOf(card);
       st.hands[me].splice(idx, 1);
       st.discard.push(card);
       st.color = card.c === 'k' ? color : card.c;
@@ -278,7 +293,7 @@
       } else if (!again) st.turn = op;
       save(st);
     };
-    if (card.c === 'k') chooseColor(finish); else finish(null);
+    if (first.c === 'k') chooseColor(finish); else finish(null);
   }
 
   function draw() {

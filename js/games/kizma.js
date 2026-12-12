@@ -60,7 +60,8 @@
   const svgEl = (tag, attrs) => {
     const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [k, v] of Object.entries(attrs || {})) {
-      if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+      if (v == null) continue;
+      if (k.startsWith('on')) listen(e, k.slice(2), v); else e.setAttribute(k, v);
     }
     return e;
   };
@@ -80,7 +81,7 @@
     const g = svgEl('g', { style: movable ? 'cursor:pointer' : '', onclick: onclick || null });
     const x = cx(c), y = cx(r);
     if (movable) g.append(svgEl('circle', { cx: x, cy: y, r: 22, fill: 'none', stroke: '#f2c14e', 'stroke-width': 3.5, filter: 'url(#kz-glow)' }));
-    g.append(svgEl('ellipse', { cx: x + 2, cy: y + 14, rx: 14, ry: 5, fill: 'rgba(20,10,4,.55)', filter: 'url(#kz-blur)' }));
+    g.append(svgEl('ellipse', { cx: x + 2, cy: y + 14, rx: 17, ry: 7.5, fill: 'url(#kz-shd)' }));
     g.append(svgEl('path', { d: `M${x - 11} ${y + 12}Q${x - 11} ${y + 2} ${x - 5} ${y - 2}L${x + 5} ${y - 2}Q${x + 11} ${y + 2} ${x + 11} ${y + 12}Z`,
       fill: `url(#kz-govde${s})`, stroke: COL[s].dark, 'stroke-width': 1 }));
     g.append(svgEl('ellipse', { cx: x, cy: y + 12, rx: 11, ry: 2.6, fill: COL[s].dark, opacity: .6 }));
@@ -102,7 +103,7 @@
       ${[0, 1].map((s) => `
       <linearGradient id="kz-govde${s}" x1="0" x2="1"><stop offset="0" stop-color="${COL[s].dark}"/><stop offset=".35" stop-color="${COL[s].main}"/><stop offset=".55" stop-color="${COL[s].light}"/><stop offset="1" stop-color="${COL[s].dark}"/></linearGradient>
       <radialGradient id="kz-bas${s}" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="${COL[s].light}"/><stop offset=".6" stop-color="${COL[s].main}"/><stop offset="1" stop-color="${COL[s].dark}"/></radialGradient>`).join('')}
-      <filter id="kz-blur" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="2.2"/></filter>
+      <radialGradient id="kz-shd"><stop offset="0" stop-color="#140a04" stop-opacity=".55"/><stop offset=".55" stop-color="#140a04" stop-opacity=".45"/><stop offset="1" stop-color="#140a04" stop-opacity="0"/></radialGradient>
       <filter id="kz-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
     svg.append(defs);
     svg.append(svgEl('rect', { x: 0, y: 0, width: size, height: size, rx: 14, fill: 'url(#kz-ceviz)' }));
@@ -156,7 +157,6 @@
 
   function render() {
     const st = G();
-    el.innerHTML = '';
     const me = A.seat;
     const myTurn = st.turn === me && st.phase !== 'over';
     const moves = myTurn && st.phase === 'move' ? legal(st, me, st.die) : [];
@@ -179,7 +179,8 @@
     btns.append(h('button', { 'aria-label': 'Baştan başla', title: 'Baştan başla',
       onclick: () => modal('Yeni oyun?', 'Mevcut oyun silinecek.', [['Evet', () => save(newGame(st.score)), 'pink'], ['Vazgeç']]) }, ic('arrow-clockwise')));
 
-    el.append(h('div.game', null,
+    // Yerinde güncelleme: 121 yuvalı tahta yerinde kalır, yalnızca piyonlar ve zar değişir
+    patch(el, h('div.game', null,
       h('div.shell', null, h('div.core.status', null,
         h('span' + (myTurn ? '.your-turn' : ''), null, text),
         dieEl(st.die, rolled),

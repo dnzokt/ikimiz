@@ -198,9 +198,11 @@ const Ses = (() => {
     listeners.add(refresh); refresh();
     btn.onclick = (e) => { e.stopPropagation(); togglePanel(btn); };
   }
-  let panel = null;
+  let panel = null, drawPanel = null, closePanel = null;
+  // Müzik durumu değişince açık panel tazelenir. Tek dinleyici: eskiden her açılışta bir yenisi eklenip birikiyordu.
+  listeners.add(() => { if (panel && drawPanel) drawPanel(); });
   function togglePanel(btn) {
-    if (panel) { panel.remove(); panel = null; return; }
+    if (panel) { closePanel(); return; }
     const draw = () => {
       panel.innerHTML = '';
       const range = (label, key) => {
@@ -230,15 +232,23 @@ const Ses = (() => {
         h('label.mp-check', null, auto, 'Son Fişek açılınca gerilim müziğine geç'),
         h('p.mp-note', null, 'Müzik senin cihazında üretilir; karşı taraf kendi müziğini seçer.'));
     };
-    panel = h('div.mp-pop', { role: 'dialog', 'aria-label': 'Müzik çalar', onclick: (e) => e.stopPropagation() });
+    const me = panel = h('div.mp-pop', { role: 'dialog', 'aria-label': 'Müzik çalar', onclick: (e) => e.stopPropagation() });
+    drawPanel = draw;
     draw();
-    document.body.append(panel);
+    document.body.append(me);
     const r = btn.getBoundingClientRect();
-    panel.style.top = r.bottom + 10 + 'px';
-    panel.style.right = Math.max(8, innerWidth - r.right - 8) + 'px';
-    const close = () => { if (panel) { panel.remove(); panel = null; } removeEventListener('click', close); };
-    setTimeout(() => addEventListener('click', close));
-    listeners.add(() => { if (panel) draw(); });
+    me.style.top = r.bottom + 10 + 'px';
+    me.style.right = Math.max(8, innerWidth - r.right - 8) + 'px';
+    // Dışarı tıklamak ya da Esc kapatır; kapanınca bütün dinleyiciler kaldırılır
+    const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('.modal-bg')) { close(); btn.focus(); } };
+    const close = () => {
+      removeEventListener('click', close); removeEventListener('keydown', onKey);
+      if (panel !== me) return;
+      me.remove(); panel = drawPanel = closePanel = null;
+    };
+    closePanel = close;
+    setTimeout(() => { if (panel === me) addEventListener('click', close); });
+    addEventListener('keydown', onKey);
   }
 
   return {

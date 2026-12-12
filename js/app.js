@@ -79,7 +79,8 @@ const Tema = {
         const r = (n) => ((Math.sin(i * 12.9898 + n * 78.233) * 43758.5453) % 1 + 1) % 1;
         const near = r(1) < .18;
         const s = near ? 5 + r(2) * 3 : 2 + r(2) * 2.5;
-        return h('i', { style: `--x:${(r(3) * 100).toFixed(1)}vw;--s:${s.toFixed(1)}px;--o:${(near ? .85 : .35 + r(4) * .35).toFixed(2)};--b:${near ? 1 : 0}px;--d:${(near ? 11 + r(5) * 5 : 16 + r(5) * 12).toFixed(1)}s;--g:-${(r(6) * 28).toFixed(1)}s` });
+        // Yalnızca yakındaki iri taneler bulanık (.n); uzaktakilere filtre uygulanmaz, çizimi ucuz kalır
+        return h('i' + (near ? '.n' : ''), { style: `--x:${(r(3) * 100).toFixed(1)}vw;--s:${s.toFixed(1)}px;--o:${(near ? .85 : .35 + r(4) * .35).toFixed(2)};--d:${(near ? 11 + r(5) * 5 : 16 + r(5) * 12).toFixed(1)}s;--g:-${(r(6) * 28).toFixed(1)}s` });
       });
       document.body.append(h('div#yb-sky', { 'aria-hidden': 'true' }, flakes));
     }
@@ -102,7 +103,7 @@ function freshState() {
 function loadStore() {
   try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; }
 }
-let saveTimer = null;
+let saveTimer = null, leaving = false;
 function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 600);
@@ -112,7 +113,7 @@ addEventListener('pagehide', () => { if (saveTimer) saveNow(); });
 function saveNow() {
   clearTimeout(saveTimer);
   saveTimer = null;
-  if (!App.S) return;
+  if (!App.S || leaving) return;
   {
     const st = loadStore();
     st.name = App.name;
@@ -205,17 +206,21 @@ App.apply = function (msg, remote) {
   if (this.current) {
     if (this.current.onMsg) this.current.onMsg(msg, remote);
     else if (msg.t === 'set' && this.current.keys && this.current.keys.includes(msg.k)) this.current.render();
+    // Çizim noktası ve sürüklenen yapboz parçası saniyede onlarca gelir: panel ancak akış durunca bir kez tazelenir
+    clearTimeout(arenaTimer);
     if (msg.t !== 'dpt' && !(msg.t === 'pz' && msg.drag)) renderArena();
-  } else if (S.view === 'menu' && msg.t !== 'dpt' && !(msg.t === 'pz' && msg.drag)) {
-    // Menüde pulların durum satırı canlı kalsın
+    else arenaTimer = setTimeout(renderArena, 400);
+  } else if (S.view === 'menu') {
+    // Menüde durum satırları canlı kalsın (yerinde güncellenir); sık gelen mesajlarda akış durunca bir kez
+    const hot = msg.t === 'dpt' || (msg.t === 'pz' && msg.drag);
     clearTimeout(menuTimer);
-    menuTimer = setTimeout(() => { if (App.S.view === 'menu') route(true); }, 250);
+    menuTimer = setTimeout(() => { if (App.S.view === 'menu') route(true); }, hot ? 600 : 250);
   }
 };
 
 // Her hamlede ilgili pula damga: zaman ve kimden geldiği
 const SET_TO_GAME = { tavla: 'tavla', dama: 'dama', trash: 'trash', puzzle: 'puzzle', yt: 'watch', drawGame: 'draw', kizma: 'kizma', uno: 'uno', cook: 'cook', spear: 'spear', kimim: 'kimim', fisek: 'fisek', kelime: 'kelime', ters: 'ters' };
-let menuTimer = null;
+let menuTimer = null, arenaTimer = null;
 App.lastPost = null; // { id, at } yalnızca karşıdan gelen son hamle (damga "tak" animasyonu için)
 function markMove(id, remote) {
   if (!id) return;
@@ -236,6 +241,15 @@ function route(force) {
   const viewEl = $('#view');
   if (!force && App.current && App.current.id === view) return;
   if (!force && !App.current && view === 'menu' && viewEl.dataset.view === 'menu') return;
+  // Ana sayfa zaten açıksa baştan kurma: yeni hâlini yerinde uygula. Süren çizim animasyonları,
+  // açık menü, kaydırma ve üzerine gelme durumu korunur; tarayıcı yalnızca değişen satırı çizer.
+  if (!App.current && view === 'menu' && viewEl.dataset.view === 'menu' && viewEl.childElementCount === 1) {
+    const box = document.createElement('div');
+    renderMenu(box);
+    morph(viewEl.firstElementChild, box.firstElementChild);
+    updateNav();
+    return;
+  }
   if (App.current && App.current.unmount) App.current.unmount();
   App.current = null;
   viewEl.innerHTML = '';
@@ -312,15 +326,16 @@ function renderArena(force) {
       score ? h('div.sb-score', null, score[s]) : null,
       turn === s ? h('div.sb-turn', null, me ? 'Sıra sende' : 'Sırası') : null);
   };
-  left.innerHTML = '';
-  left.append(...[
+  // Sol panel yerinde güncellenir: yalnızca değişen satır (skor, sıra, durum) dokunulur, çizim yerinde kalır
+  morph(left, h('aside.arena-left#arena-left', { 'aria-label': 'Skor tablosu' },
     h('div.sb-head', null, h('span.sb-icon', null, ic(g.icon)), h('h2', null, g.title)),
     h('div.sb-players', null, card(App.seat), h('div.sb-vs', null, 'VS'), card(App.other)),
     h('div.sb-status' + (st.mine ? '.mine' : ''), null, st.mine ? `Sıra sende. ${st.text || ''}` : (st.text || '')),
-    st.denom ? h('div.sb-denom', null, h('b', null, st.denom[0]), h('small', null, st.denom[1])) : null,
+    // Hep yerinde dursun (boşken gizli): araya girip çıkınca alttaki çizim yeniden kurulmasın
+    h('div.sb-denom' + (st.denom ? '' : '.hidden'), null, st.denom ? [h('b', null, st.denom[0]), h('small', null, st.denom[1])] : null),
     h('button.sb-home', { onclick: () => App.set('view', 'menu') }, ic('house'), 'Ana sayfa'),
     // Görsel: oyunun kemerli çizimi, kalan yüksekliğe sığacak kadar büyük
-    ART[id] ? h('figure.arena-deco', null, h('div.arena-deco-art', { html: ART[id] }), h('figcaption', null, g.desc)) : null].filter(Boolean));
+    ART[id] ? h('figure.arena-deco', null, h('div.arena-deco-art', { html: ART[id] }), h('figcaption', null, g.desc)) : null));
 
   // Sağ panel: mini sohbet (yalnızca değişince yeniden çizilir, yazılan mesaj kaybolmasın) ve kurallar
   const ck = JSON.stringify([id, S.chat.length, S.chat.length && S.chat[S.chat.length - 1].ts]);
@@ -376,7 +391,7 @@ function updateNav() {
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     if (gid === 'home') continue;
     const g = NAV_GROUPS.find((x) => x.id === gid);
-    b.querySelector('.nav-cur').textContent = on && Games[view] ? Games[view].title : '';
+    setText(b.querySelector('.nav-cur'), on && Games[view] ? Games[view].title : '');
     b.classList.toggle('mine', g.items.some(isMine));
   }
   if (navOpen) renderMega();
@@ -598,12 +613,13 @@ function updatePresence() {
   $('#partner-dot').classList.toggle('off', !on);
   const pn = App.S.names[App.other];
   const me = $('#me-name');
-  me.textContent = App.name;
-  me.style.color = `var(--p${App.seat})`;
+  setText(me, App.name);
+  setStyle(me, 'color', `var(--p${App.seat})`);
   const you = $('#partner-name');
-  you.textContent = on ? (pn || 'bağlı') : (pn ? pn + ' (çevrimdışı)' : (App.seat === 1 ? 'bağlanılıyor…' : 'bekleniyor…'));
-  you.style.color = `var(--p${App.other})`;
-  renderArena();
+  setText(you, on ? (pn || 'bağlı') : (pn ? pn + ' (çevrimdışı)' : (App.seat === 1 ? 'bağlanılıyor…' : 'bekleniyor…')));
+  setStyle(you, 'color', `var(--p${App.other})`);
+  // Yan panel burada çizilmez: çizim noktası gibi saniyede onlarca gelen mesajda paneli boş yere kurardı.
+  // Paneli değiştiren durumlar (bağlantı, ad, hamle) renderArena'yı kendisi çağırır.
 }
 
 function inviteLink() {
@@ -644,12 +660,12 @@ function enterRoom(role, code, savedState, pass) {
   };
   Net.onOpen = () => {
     if (App.seat === 1) Net.send({ t: 'hello', name: App.name, pass: App.pass });
-    updatePresence();
+    updatePresence(); renderArena();
     if (App.S.view === 'menu') route(true);
   };
   Net.onClose = () => {
     App.authed = false;
-    updatePresence(); toast('Bağlantı koptu, bekleniyor…');
+    updatePresence(); renderArena(); toast('Bağlantı koptu, bekleniyor…');
     if (App.S.view === 'menu') route(true);
   };
   Net.onError = (t) => { $('#partner-name').textContent = t.length > 40 ? 'bağlanılıyor…' : t; toast(t, 3500); };
@@ -676,7 +692,7 @@ function askName() {
     App.name = n;
     App.act({ t: 'name', s: App.seat, n });
     saveNow();
-    updatePresence();
+    updatePresence(); renderArena();
     close();
     toast(`Adın artık "${n}"`);
   };
@@ -768,7 +784,9 @@ function boot() {
       ['Linki paylaş', invite, 'primary'],
       ['Adını değiştir', askName],
       ['Odadan çık', () => {
-        const s = loadStore(); delete s.code; delete s.role; delete s.state;
+        // Bekleyen kayıt sayfa kapanırken odayı geri yazmasın (yoksa yeniden açılınca aynı odaya döner)
+        leaving = true; clearTimeout(saveTimer); saveTimer = null; Net.stop();
+        const s = loadStore(); delete s.code; delete s.role; delete s.state; delete s.pass;
         localStorage.setItem(STORE_KEY, JSON.stringify(s));
         location.href = location.pathname + location.search;
       }],

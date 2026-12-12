@@ -194,8 +194,12 @@
     const dict = dicts[st.lang];
     const unknown = dict ? ev.words.map((w) => w.text).filter((w) => !dict.has(w)) : ev.words.map((w) => w.text);
     if (unknown.length && !force) {
-      modal(dict ? 'Sözlükte bulunamadı' : 'Sözlük yüklenemedi',
-        `${unknown.join(', ')} ${dict ? 'sözlükte yok' : 'kontrol edilemedi'}. İstersen ${A.nameOf(A.other)} onaylasın.`,
+      // Sözlük henüz iniyorsa "yüklenemedi" demek yanlış: beklemeyi öner
+      const still = !dict && dictState === 'loading';
+      modal(dict ? 'Sözlükte bulunamadı' : still ? 'Sözlük daha yükleniyor' : 'Sözlük yüklenemedi',
+        still
+          ? `${unknown.join(', ')} henüz kontrol edilemedi. Birkaç saniye sonra tekrar dene ya da ${A.nameOf(A.other)} onaylasın.`
+          : `${unknown.join(', ')} ${dict ? 'sözlükte yok' : 'kontrol edilemedi'}. İstersen ${A.nameOf(A.other)} onaylasın.`,
         [['Onaya gönder', () => submit(true), 'primary'], ['Vazgeç']]);
       return;
     }
@@ -276,9 +280,11 @@
       ghost.style.left = ev.clientX - drag.dx + 'px'; ghost.style.top = ev.clientY - drag.dy + 'px';
     };
     const up = (ev) => {
-      removeEventListener('pointermove', move); removeEventListener('pointerup', up);
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       const d = drag; drag = null;
       ghost.remove(); t0.classList.remove('kl-dragging');
+      // Tarayıcı dokunmayı kendine aldıysa (kaydırma, sistem hareketi) taş yerinde kalır
+      if (ev.type === 'pointercancel') { render(); return; }
       if (!d.moved) { // tıklama
         if (from.rack != null) { sel = sel === from.rack ? null : from.rack; render(); }
         else { temp = temp.filter((t) => t.i !== from.cell); render(); }
@@ -286,11 +292,14 @@
       }
       const target = document.elementFromPoint(ev.clientX, ev.clientY);
       const cellEl = target && target.closest('.kl-cell');
-      const rIdx = from.rack != null ? from.rack : temp.find((t) => t.i === from.cell).r;
+      // Sürüklerken karşı taraf hamle yaptıysa tahtadaki geçici taş çoktan rafa dönmüş olabilir
+      const tp = from.cell != null ? temp.find((t) => t.i === from.cell) : null;
+      if (from.cell != null && !tp) { render(); return; }
+      const rIdx = from.rack != null ? from.rack : tp.r;
       if (from.cell != null) temp = temp.filter((t) => t.i !== from.cell);
       if (cellEl) placeAt(+cellEl.dataset.i, rIdx); else render();
     };
-    addEventListener('pointermove', move); addEventListener('pointerup', up);
+    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   }
 
   function tile(l, b, lang, cls = '') {

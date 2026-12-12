@@ -109,15 +109,17 @@
   function svgEl(tag, attrs) {
     const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [k, v] of Object.entries(attrs || {})) {
-      if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+      if (v == null) continue;
+      if (k.startsWith('on')) listen(e, k.slice(2), v); else e.setAttribute(k, v);
     }
     return e;
   }
 
   function checker(svg, x, y, s, label, glow) {
-    // Gerçekçi pullar: masaya düşen yumuşak gölge, kenar kalınlığı, oluk halkaları ve parlama
+    // Gerçekçi pullar: masaya düşen yumuşak gölge, kenar kalınlığı, oluk halkaları ve parlama.
+    // Gölge bulanıklık filtresi yerine yumuşak degrade: görüntü aynı, telefonda çizimi çok daha ucuz.
     const P = s === 0 ? 'iv' : 'eb';
-    svg.append(svgEl('ellipse', { cx: x + 2.5, cy: y + 5, rx: 21.5, ry: 20.5, fill: 'rgba(20,10,4,.55)', filter: 'url(#tv-blur)' }));
+    svg.append(svgEl('ellipse', { cx: x + 2.5, cy: y + 5, rx: 25.5, ry: 24.5, fill: 'url(#tv-shd)' }));
     svg.append(svgEl('circle', { cx: x, cy: y + 2.6, r: 21, fill: s === 0 ? '#bfae88' : '#080605' }));
     svg.append(svgEl('circle', { cx: x, cy: y, r: 21, fill: `url(#tv-${P})` }));
     svg.append(svgEl('circle', { cx: x, cy: y, r: 16.5, fill: 'none', stroke: s === 0 ? 'rgba(120,95,55,.35)' : 'rgba(255,255,255,.08)', 'stroke-width': 1.4 }));
@@ -134,7 +136,6 @@
 
   function render() {
     const st = G();
-    el.innerHTML = '';
     const me = A.seat, myTurn = st.turn === me;
     const moves = myTurn && st.phase === 'move' ? legalMoves(st, me, st.left) : [];
     const froms = new Set(moves.map((m) => m.from));
@@ -177,7 +178,9 @@
     btns.append(h('button', { 'aria-label': 'Baştan başla', title: 'Baştan başla',
       onclick: () => modal('Yeni oyun?', 'Mevcut oyun silinecek.', [['Evet', () => save(newGame(st.score)), 'pink'], ['Vazgeç']]) }, ic('arrow-clockwise')));
 
-    el.append(h('div.game', null,
+    // Yerinde güncelleme: tahtanın değişmeyen kısmı (ahşap, oklar, menteşeler) dokunulmadan kalır,
+    // yalnızca oynayan pullar ve vurgular değişir. Her tıklamada tüm tahtayı yeniden çizmekten çok daha hafif.
+    patch(el, h('div.game', null,
       h('div.shell', null, h('div.core.status', null,
         h('span' + (myTurn ? '.your-turn' : ''), null, text), dice, h('span.spacer'),
         h('span.score', null, `${A.nameOf(0)} (beyaz) ${st.score[0]} - ${st.score[1]} ${A.nameOf(1)} (siyah)`),
@@ -203,7 +206,7 @@
     <linearGradient id="tv-sh-t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1708" stop-opacity=".55"/><stop offset="1" stop-color="#2a1708" stop-opacity="0"/></linearGradient>
     <linearGradient id="tv-sh-l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a1708" stop-opacity=".4"/><stop offset="1" stop-color="#2a1708" stop-opacity="0"/></linearGradient>
     <radialGradient id="tv-lamp" cx="50%" cy="20%" r="85%"><stop offset="0" stop-color="#fff3d6" stop-opacity=".16"/><stop offset=".55" stop-color="#fff3d6" stop-opacity="0"/><stop offset="1" stop-color="#0c0603" stop-opacity=".38"/></radialGradient>
-    <filter id="tv-blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6"/></filter>
+    <radialGradient id="tv-shd"><stop offset="0" stop-color="#140a04" stop-opacity=".55"/><stop offset=".6" stop-color="#140a04" stop-opacity=".52"/><stop offset=".84" stop-color="#140a04" stop-opacity=".24"/><stop offset="1" stop-color="#140a04" stop-opacity="0"/></radialGradient>
     <filter id="tv-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
 
   // İç gölge: oyun alanının üst ve sol kenarına çerçeveden düşen gölge
@@ -214,75 +217,95 @@
   }
   function board(st, me, froms, tset) {
     const svg = svgEl('svg', { viewBox: '0 0 760 540', class: 'tavla-svg' });
+    // Katmanlar: değişmeyen tahta en altta; vurgular, pullar, toplananlar ve tıklama alanları ayrı gruplarda.
+    // Böylece yerinde güncellemede yalnızca değişen grup dokunulur.
+    const layer = (cls) => { const e = svgEl('g', { class: cls }); svg.append(e); return e; };
     // Gerçekçi ahşap tavla: ceviz kasa, akçaağaç zemin, iç gölgeler, pirinç menteşe, tepeden lamba ışığı
     const defs = svgEl('defs');
     defs.innerHTML = TV_DEFS;
     svg.append(defs);
-    svg.append(svgEl('rect', { x: 0, y: 0, width: 760, height: 540, rx: 12, fill: 'url(#tv-ceviz)' }));
+    const base = layer('tv-base');
+    base.append(svgEl('rect', { x: 0, y: 0, width: 760, height: 540, rx: 12, fill: 'url(#tv-ceviz)' }));
     // Kasa pahı: üst-sol ışık, alt-sağ gölge
-    svg.append(svgEl('rect', { x: 1.5, y: 1.5, width: 757, height: 537, rx: 11, fill: 'none', stroke: 'rgba(255,214,160,.28)', 'stroke-width': 2 }));
-    svg.append(svgEl('path', { d: 'M12 538.5H748a11 11 0 0 0 11-11V12', fill: 'none', stroke: 'rgba(0,0,0,.45)', 'stroke-width': 2.5 }));
-    for (const [x, w] of [[20, 300], [370, 300]]) svg.append(svgEl('rect', { x, y: 20, width: w, height: 500, fill: 'url(#tv-akca)' }));
-    svg.append(svgEl('rect', { x: 680, y: 20, width: 62, height: 500, rx: 4, fill: '#2a170b' }));
-    svg.append(svgEl('rect', { x: 680, y: 20, width: 62, height: 500, rx: 4, fill: 'url(#tv-ceviz2)', opacity: .45 }));
-
-    const click = (target) => () => onClick(target, froms, tset);
-
-    // Oklar
+    base.append(svgEl('rect', { x: 1.5, y: 1.5, width: 757, height: 537, rx: 11, fill: 'none', stroke: 'rgba(255,214,160,.28)', 'stroke-width': 2 }));
+    base.append(svgEl('path', { d: 'M12 538.5H748a11 11 0 0 0 11-11V12', fill: 'none', stroke: 'rgba(0,0,0,.45)', 'stroke-width': 2.5 }));
+    for (const [x, w] of [[20, 300], [370, 300]]) base.append(svgEl('rect', { x, y: 20, width: w, height: 500, fill: 'url(#tv-akca)' }));
+    base.append(svgEl('rect', { x: 680, y: 20, width: 62, height: 500, rx: 4, fill: '#2a170b' }));
+    base.append(svgEl('rect', { x: 680, y: 20, width: 62, height: 500, rx: 4, fill: 'url(#tv-ceviz2)', opacity: .45 }));
+    // Oklar (renkleri oturan tarafa göre değişmez)
     for (let c = 0; c < 12; c++) {
       const x = COLX(c);
-      for (const [row, idx] of [['top', topIdx(c)], ['bot', botIdx(c)]]) {
-        const top = row === 'top';
-        const base = top ? 20 : 520, tip = top ? 230 : 310;
+      for (const top of [true, false]) {
+        const b = top ? 20 : 520, tip = top ? 230 : 310;
         const red = (c + (top ? 0 : 1)) % 2;
-        svg.append(svgEl('polygon', { points: `${x + 1},${base} ${x + 49},${base} ${x + 25},${tip}`, fill: red ? 'url(#tv-red)' : 'url(#tv-grn)' }));
-        svg.append(svgEl('polyline', { points: `${x + 4},${base} ${x + 25},${tip + (top ? -6 : 6)} ${x + 46},${base}`, fill: 'none', stroke: 'rgba(255,240,210,.18)', 'stroke-width': 1 }));
-        if (tset.has(idx)) svg.append(svgEl('polygon', { points: `${x + 4},${base} ${x + 46},${base} ${x + 25},${tip}`, fill: 'rgba(242,193,78,.6)' }));
+        base.append(svgEl('polygon', { points: `${x + 1},${b} ${x + 49},${b} ${x + 25},${tip}`, fill: red ? 'url(#tv-red)' : 'url(#tv-grn)' }));
+        base.append(svgEl('polyline', { points: `${x + 4},${b} ${x + 25},${tip + (top ? -6 : 6)} ${x + 46},${b}`, fill: 'none', stroke: 'rgba(255,240,210,.18)', 'stroke-width': 1 }));
       }
     }
-    inset(svg, 20, 20, 300, 500); inset(svg, 370, 20, 300, 500);
+    inset(base, 20, 20, 300, 500); inset(base, 370, 20, 300, 500);
     // Bar: ceviz, iki pirinç menteşe
-    svg.append(svgEl('rect', { x: 320, y: 20, width: 50, height: 500, fill: 'url(#tv-ceviz2)' }));
-    svg.append(svgEl('rect', { x: 320, y: 20, width: 50, height: 500, fill: 'none', stroke: 'rgba(0,0,0,.4)' }));
+    base.append(svgEl('rect', { x: 320, y: 20, width: 50, height: 500, fill: 'url(#tv-ceviz2)' }));
+    base.append(svgEl('rect', { x: 320, y: 20, width: 50, height: 500, fill: 'none', stroke: 'rgba(0,0,0,.4)' }));
     for (const hy of [92, 428]) {
-      svg.append(svgEl('rect', { x: 330, y: hy, width: 30, height: 22, rx: 3, fill: 'url(#tv-brass)', stroke: '#5a3f10', 'stroke-width': .8 }));
-      svg.append(svgEl('rect', { x: 343.5, y: hy - 2, width: 3, height: 26, rx: 1.5, fill: '#8a6a24' }));
-      for (const [sx, sy] of [[334, hy + 5], [356, hy + 5], [334, hy + 17], [356, hy + 17]]) svg.append(svgEl('circle', { cx: sx, cy: sy, r: 1.4, fill: '#5a3f10' }));
+      base.append(svgEl('rect', { x: 330, y: hy, width: 30, height: 22, rx: 3, fill: 'url(#tv-brass)', stroke: '#5a3f10', 'stroke-width': .8 }));
+      base.append(svgEl('rect', { x: 343.5, y: hy - 2, width: 3, height: 26, rx: 1.5, fill: '#8a6a24' }));
+      for (const [sx, sy] of [[334, hy + 5], [356, hy + 5], [334, hy + 17], [356, hy + 17]]) base.append(svgEl('circle', { cx: sx, cy: sy, r: 1.4, fill: '#5a3f10' }));
     }
-    // Pullar ve tıklama alanları
+
+    // Gidilebilecek yerler
+    const hi = layer('tv-hi');
     for (let c = 0; c < 12; c++) {
       const x = COLX(c);
-      for (const [row, idx] of [['top', topIdx(c)], ['bot', botIdx(c)]]) {
-        const top = row === 'top';
-        const base = top ? 20 : 520;
+      for (const [top, idx] of [[true, topIdx(c)], [false, botIdx(c)]]) {
+        if (!tset.has(idx)) continue;
+        const b = top ? 20 : 520, tip = top ? 230 : 310;
+        hi.append(svgEl('polygon', { points: `${x + 4},${b} ${x + 46},${b} ${x + 25},${tip}`, fill: 'rgba(242,193,78,.6)' }));
+      }
+    }
+    if (tset.has('off')) hi.append(svgEl('rect', { x: 680, y: 270, width: 62, height: 250, rx: 8, fill: 'rgba(242,193,78,.45)' }));
+
+    // Pullar
+    const pcs = layer('tv-pcs');
+    for (let c = 0; c < 12; c++) {
+      const x = COLX(c);
+      for (const [top, idx] of [[true, topIdx(c)], [false, botIdx(c)]]) {
+        const b = top ? 20 : 520;
         const v = st.pts[idx], n = Math.abs(v), s = v > 0 ? 0 : 1;
         const shown = Math.min(n, 5);
         for (let k = 0; k < shown; k++) {
-          const cy = top ? base + 22 + k * 42 : base - 22 - k * 42;
+          const cy = top ? b + 22 + k * 42 : b - 22 - k * 42;
           const isTop = k === shown - 1;
-          checker(svg, x + 25, cy, s, isTop && n > 5 ? n : '', isTop && (froms.has(idx) || sel === idx));
+          checker(pcs, x + 25, cy, s, isTop && n > 5 ? n : '', isTop && (froms.has(idx) || sel === idx));
         }
-        svg.append(svgEl('rect', { x, y: top ? 20 : 290, width: 50, height: 230, fill: 'transparent', style: 'cursor:pointer', onclick: click(idx) }));
       }
     }
     // Bar: kendi kırık pulların altta, rakibinkiler üstte
     const other = 1 - me;
-    for (let k = 0; k < Math.min(st.bar[other], 4); k++) checker(svg, 345, 60 + k * 42, other, k === 3 || (k === st.bar[other] - 1 && st.bar[other] > 1) ? st.bar[other] : '');
-    for (let k = 0; k < Math.min(st.bar[me], 4); k++) checker(svg, 345, 480 - k * 42, me, k === Math.min(st.bar[me], 4) - 1 && st.bar[me] > 1 ? st.bar[me] : '', froms.has('bar'));
-    svg.append(svgEl('rect', { x: 320, y: 270, width: 50, height: 250, fill: 'transparent', style: 'cursor:pointer', onclick: click('bar') }));
+    for (let k = 0; k < Math.min(st.bar[other], 4); k++) checker(pcs, 345, 60 + k * 42, other, k === 3 || (k === st.bar[other] - 1 && st.bar[other] > 1) ? st.bar[other] : '');
+    for (let k = 0; k < Math.min(st.bar[me], 4); k++) checker(pcs, 345, 480 - k * 42, me, k === Math.min(st.bar[me], 4) - 1 && st.bar[me] > 1 ? st.bar[me] : '', froms.has('bar'));
 
     // Toplanan pullar
+    const off = layer('tv-off');
     const tray = (s, bottom) => {
       for (let k = 0; k < st.off[s]; k++) {
         const y = bottom ? 510 - k * 15 : 30 + k * 15;
-        svg.append(svgEl('rect', { x: 691, y: (bottom ? y - 12 : y) + 2, width: 42, height: 12, rx: 3, fill: 'rgba(0,0,0,.45)', filter: 'url(#tv-blur)' }));
-        svg.append(svgEl('rect', { x: 690, y: bottom ? y - 12 : y, width: 42, height: 12, rx: 3,
+        off.append(svgEl('rect', { x: 690.5, y: (bottom ? y - 12 : y) + 2.5, width: 43, height: 12.5, rx: 4, fill: 'rgba(0,0,0,.32)' }));
+        off.append(svgEl('rect', { x: 690, y: bottom ? y - 12 : y, width: 42, height: 12, rx: 3,
           fill: s === 0 ? 'url(#tv-iv)' : 'url(#tv-eb)', stroke: '#000', 'stroke-opacity': .35 }));
       }
     };
     tray(other, false); tray(me, true);
-    if (tset.has('off')) svg.append(svgEl('rect', { x: 680, y: 270, width: 62, height: 250, rx: 8, fill: 'rgba(242,193,78,.45)' }));
-    svg.append(svgEl('rect', { x: 680, y: 20, width: 62, height: 500, fill: 'transparent', style: 'cursor:pointer', onclick: click('off') }));
+
+    // Tıklama alanları (görünmez, en üstte)
+    const click = (target) => () => onClick(target, froms, tset);
+    const hit = layer('tv-hit');
+    for (let c = 0; c < 12; c++) {
+      const x = COLX(c);
+      hit.append(svgEl('rect', { x, y: 20, width: 50, height: 230, fill: 'transparent', style: 'cursor:pointer', onclick: click(topIdx(c)) }));
+      hit.append(svgEl('rect', { x, y: 290, width: 50, height: 230, fill: 'transparent', style: 'cursor:pointer', onclick: click(botIdx(c)) }));
+    }
+    hit.append(svgEl('rect', { x: 320, y: 270, width: 50, height: 250, fill: 'transparent', style: 'cursor:pointer', onclick: click('bar') }));
+    hit.append(svgEl('rect', { x: 680, y: 20, width: 62, height: 500, fill: 'transparent', style: 'cursor:pointer', onclick: click('off') }));
     // Tepeden vuran lamba: ortası aydınlık, kenarlar koyulaşır (tıklamaları engellemez)
     svg.append(svgEl('rect', { x: 0, y: 0, width: 760, height: 540, rx: 12, fill: 'url(#tv-lamp)', 'pointer-events': 'none' }));
     return svg;

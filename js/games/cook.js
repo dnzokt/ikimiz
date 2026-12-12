@@ -177,6 +177,18 @@
 
   // ---------------- Arayüz ----------------
   let el, A, canvas, ctx, raf = 0, simTimer = 0, sendTick = 0;
+  // Sabit mutfak (zemin, tezgâhlar, kasalar, ocak) bir kez ayrı bir tuvale çizilir; her karede yalnızca kopyalanır
+  let mapCache = null;
+  function mapLayer() {
+    if (mapCache) return mapCache;
+    const c = document.createElement('canvas');
+    c.width = canvas.width; c.height = canvas.height;
+    const main = ctx;
+    ctx = c.getContext('2d');
+    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) drawTile(tx, ty, MAP[ty][tx]);
+    ctx = main;
+    return (mapCache = c);
+  }
   let G = null;              // ev sahibinde gerçek durum, misafirde son gelen anlık görüntü
   const view = [{ x: 0, y: 0 }, { x: 0, y: 0 }]; // çizimdeki yumuşatılmış aşçı konumları
   const inputs = [{ acts: 0 }, { acts: 0 }];
@@ -343,8 +355,7 @@
   function frame() {
     raf = requestAnimationFrame(frame);
     if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) drawTile(tx, ty, MAP[ty][tx]);
+    ctx.drawImage(mapLayer(), 0, 0);
     if (!G) { renderHud(); return; }
     for (const [k, pot] of Object.entries(G.pots)) drawPot(k, pot);
     for (const [k, it] of Object.entries(G.items)) {
@@ -469,9 +480,11 @@
       }
     },
     mount(e, app) {
-      el = e; A = app; G = null; hudKey = '';
+      el = e; A = app; G = null; hudKey = ''; mapCache = null;
       canvas = h('canvas', { width: COLS * TILE, height: ROWS * TILE, 'aria-label': 'Mutfak' });
       ctx = canvas.getContext('2d');
+      // "SERVİS" yazısı yazı tipi yüklenmeden çizildiyse, yüklenince zemin bir kez yeniden çizilsin
+      if (document.fonts) document.fonts.ready.then(() => { mapCache = null; });
       statusEl = h('div.core.status.ck-status');
       ordersEl = h('div.ck-orders', { 'aria-live': 'polite' });
       overEl = h('div.ck-over');
@@ -496,7 +509,7 @@
       removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('resize', fit);
       Object.assign(myInput, { u: false, d: false, l: false, r: false, chop: false });
       if (isHost() && G && G.phase === 'play') { G.phase = 'lobby'; Net.send({ t: 'rt', g: 'cook', type: 'st', s: { ...G, phase: 'lobby' } }); }
-      el = null; ctx = null; canvas = null; G = null; statusEl = ordersEl = overEl = null;
+      el = null; ctx = null; canvas = null; G = null; statusEl = ordersEl = overEl = null; mapCache = null;
     },
   };
 })();

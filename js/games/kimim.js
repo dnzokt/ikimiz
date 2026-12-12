@@ -37,6 +37,7 @@
   }
 
   let el, A, catSel = null;
+  const draft = { q: '', g: '' }; // yazılıp henüz gönderilmemiş soru ve tahmin
   const G = () => A.S.kimim;
 
   function act(fn) {
@@ -48,6 +49,7 @@
     q = q.trim();
     if (!q) return;
     if (!/\?$/.test(q)) q += '?';
+    draft.q = '';
     act((st) => { st.pending = { s: A.seat, q }; st.asked[A.seat]++; });
   }
   function answer(code) {
@@ -60,6 +62,7 @@
   function guess(x) {
     x = x.trim();
     if (!x) return;
+    draft.g = '';
     act((st) => {
       const ok = matches(x, st.words[A.seat]);
       st.log.push({ s: A.seat, k: 'g', q: x, a: ok ? 'dogru' : 'yanlis' });
@@ -106,8 +109,9 @@
         h('span.kim-q', null, h('b', null, (e.s === me ? 'Sen' : A.nameOf(e.s)) + (e.k === 'g' ? ' tahmin: ' : ': ')), e.q),
         h('span.kim-a.' + e.a, null, ansLabel(e.a)))) : h('li.muted', null, 'Henüz soru yok. "Canlı mıyım?", "Yenir mi?" gibi başla.'));
 
-    const qIn = h('input', { placeholder: 'Evet/hayır sorusu sor… (ör. Hayvan mıyım?)', maxLength: 120, 'aria-label': 'Soru' });
-    const gIn = h('input', { placeholder: 'Tahminin…', maxLength: 40, 'aria-label': 'Tahmin' });
+    // Yazılan taslak, ekran yeniden çizilince (bağlantı tazelenmesi, tema) silinmesin
+    const qIn = h('input', { placeholder: 'Evet/hayır sorusu sor… (ör. Hayvan mıyım?)', maxLength: 120, 'aria-label': 'Soru', value: draft.q, oninput: (e) => { draft.q = e.target.value; } });
+    const gIn = h('input', { placeholder: 'Tahminin…', maxLength: 40, 'aria-label': 'Tahmin', value: draft.g, oninput: (e) => { draft.g = e.target.value; } });
     qIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') ask(qIn.value); });
     gIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') guess(gIn.value); });
 
@@ -118,7 +122,7 @@
         h('h3', null, `Kartlar: sen "${st.words[me]}", ${A.nameOf(you)} "${st.words[you]}"`),
         h('p.muted', null, 'Yeni tur için kategori seç:'),
         h('div.kim-cats', null, cats.map((c) => h('button' + ((catSel || st.cat) === c ? '.on' : ''), { onclick: () => { catSel = c; render(); } }, c))),
-        h('button.primary.big', { onclick: () => { A.set('kimim', newRound(st, catSel || st.cat)); catSel = null; } }, ic('cards'), 'Yeni tur'));
+        h('button.primary.big', { onclick: () => { draft.q = draft.g = ''; A.set('kimim', newRound(st, catSel || st.cat)); catSel = null; } }, ic('cards'), 'Yeni tur'));
     } else if (mustAnswer) {
       panel = h('div.kim-panel.core.ask', null,
         h('p.kim-pending', null, h('b', null, A.nameOf(you) + ' soruyor: '), `“${st.pending.q}”`),

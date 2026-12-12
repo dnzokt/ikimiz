@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80">
+  <!-- Yılbaşı karosu: kış gecesi çam yeşili sır; köşelerde birleşince kar tanesi olan çeyrek madalyonlar,
+       ortada altın taçlı nar. Elle çizildi (İkimiz, 2026). -->
+  <rect width="80" height="80" fill="#0e1f24"/>
+  <g fill="none" stroke="#24434a" stroke-width="1.2" stroke-linecap="round">
+    <circle cx="0" cy="0" r="15"/><circle cx="80" cy="0" r="15"/><circle cx="0" cy="80" r="15"/><circle cx="80" cy="80" r="15"/>
+    <path d="M0 0L18 0M0 0L0 18M0 0L13 13M80 0L62 0M80 0L80 18M80 0L67 13M0 80L18 80M0 80L0 62M0 80L13 67M80 80L62 80M80 80L80 62M80 80L67 67"/>
+    <path d="M7 7l4-1M7 7l-1 4M73 7l-4-1M73 7l1 4M7 73l4 1M7 73l-1-4M73 73l-4 1M73 73l1-4"/>
+  </g>
+  <g transform="translate(40 42)">
+    <circle r="10" fill="#c8372f"/>
+    <path d="M-7-5q3-4 8-4" stroke="#e86a5c" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <path d="M-4-9.5l1.5-4 2.5 2.5 2.5-2.5 1.5 4Z" fill="#e8b84a"/>
+    <g fill="#f6c9b8"><circle cx="-3" cy="1" r="1"/><circle cx="2" cy="3" r="1"/><circle cx="4" cy="-2" r="1"/><circle cx="-1" cy="-3" r=".9"/></g>
+  </g>
+  <g fill="#e8b84a" opacity=".55">
+    <path d="M40 8l2.5 3.5L40 15l-2.5-3.5Z"/><path d="M40 65l2.5 3.5L40 72l-2.5-3.5Z"/><path d="M8 40l3.5-2.5L15 40l-3.5 2.5Z"/><path d="M65 40l3.5-2.5L72 40l-3.5 2.5Z"/>
+  </g>
+</svg>

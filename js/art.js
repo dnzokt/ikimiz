@@ -425,5 +425,113 @@ const ART = (() => {
   <path d="M20 398V152Q20 68 120 18Q220 68 220 152V398" fill="none" stroke="${PURP}" stroke-width="1.5"/>
 </svg>`;
 
-  return { hero, draw, trash, puzzle, watch, tavla, dama, kizma, uno, cook, spear, kimim, fisek, kelime, ters, pano, heroHW, panoHW };
+
+  // ================= Yılbaşı sürümleri =================
+  // Aynı kemerli pencere ve aynı niş; karlı kubbeler üstünde havai fişek, sehpada tavla, ışıklı çam ve yarılmış nar.
+  const GO = '#e8b84a', GD = '#c9962c', PINE = '#0b1a1e', NAR = '#c8372f', NARD = '#8f2220', SNOW = '#eef4f4';
+  const flake = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})" stroke="${SNOW}" stroke-width="1.4" stroke-linecap="round" fill="none"><path d="M-6 0H6M-3-5.2 3 5.2M-3 5.2 3-5.2M-6 0l-2-2M-6 0l-2 2M6 0l2-2M6 0l2 2"/></g>`;
+  const patlama = (x, y, r, c) => `<g class="yb-fisek" transform="translate(${x} ${y})">${Array.from({ length: 12 }, (_, i) => {
+    const a = i * Math.PI / 6, x1 = Math.cos(a) * r * .35, y1 = Math.sin(a) * r * .35, x2 = Math.cos(a) * r, y2 = Math.sin(a) * r;
+    return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}" stroke="${c}" stroke-width="2" stroke-linecap="round"/><circle cx="${(x2 * 1.12).toFixed(1)}" cy="${(y2 * 1.12).toFixed(1)}" r="1.6" fill="${c}"/>`;
+  }).join('')}</g>`;
+  const nar = (x, y, s = 1, acik = false) => `<g transform="translate(${x} ${y}) scale(${s})">
+      <circle r="15" fill="${NAR}"/><path d="M-10-7q4-6 11-6" stroke="#e86a5c" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M-5-14l2-6 3 3 3-3 2 6Z" fill="${GO}"/>
+      ${acik ? `<path d="M-11 2q11 10 22 0q-1 10-11 11q-10-1-11-11Z" fill="#f6dccd"/><g fill="${NAR}"><circle cx="-5" cy="6" r="2"/><circle cx="0" cy="8" r="2"/><circle cx="5" cy="6" r="2"/><circle cx="-2" cy="4" r="1.8"/><circle cx="3" cy="3.6" r="1.8"/></g>` : ''}
+    </g>`;
+  const heroYB = `
+<svg viewBox="0 0 560 400" role="img" aria-label="Yılbaşı gecesi: çini kemerli pencereden karlı kubbeler ve havai fişekler, sehpada tavla, ışıklı çam ağacı ve nar" preserveAspectRatio="xMidYMax meet">
+  <defs>
+    <pattern id="yb-karo-p" width="44" height="44" patternUnits="userSpaceOnUse"><image href="assets/yb-karo.svg" width="44" height="44"/></pattern>
+    <linearGradient id="yb-gok" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#06121a"/><stop offset=".6" stop-color="#123544"/><stop offset="1" stop-color="#2c5a66"/>
+    </linearGradient>
+    <radialGradient id="yb-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd780" stop-opacity=".55"/><stop offset="1" stop-color="#ffd780" stop-opacity="0"/></radialGradient>
+    <clipPath id="yb-win"><path d="M66 400V176Q66 64 280 54Q494 64 494 176V400Z"/></clipPath>
+  </defs>
+  <path d="M40 400V170Q40 38 280 28Q520 38 520 170V400Z" fill="url(#yb-karo-p)"/>
+  <path d="M40 400V170Q40 38 280 28Q520 38 520 170V400Z" fill="none" stroke="${GO}" stroke-width="5"/>
+  <path d="M66 400V176Q66 64 280 54Q494 64 494 176V400Z" fill="url(#yb-gok)"/>
+  <g clip-path="url(#yb-win)">
+    ${patlama(170, 120, 34, G)}${patlama(388, 104, 42, '#ff8a7a')}${patlama(300, 150, 24, '#9fdcf0')}
+    <g fill="${SNOW}" opacity=".7"><circle cx="110" cy="150" r="1.6"/><circle cx="240" cy="90" r="1.3"/><circle cx="452" cy="190" r="1.6"/><circle cx="330" cy="210" r="1.2"/><circle cx="130" cy="230" r="1.4"/><circle cx="470" cy="120" r="1.2"/></g>
+    <g fill="${PINE}">
+      <path d="M66 300V268h40v-10q20-26 40 0v10h20v32Z"/>
+      <rect x="196" y="186" width="7" height="100"/><path d="M196 186l3.5-18 3.5 18Z"/>
+      <path d="M214 300V262q0-4 4-4h20q0-50 62-58q62 8 62 58h20q4 0 4 4V300Z"/>
+      <rect x="396" y="176" width="7" height="110"/><path d="M396 176l3.5-20 3.5 20Z"/>
+      <path d="M244 258q0-22 26-26q26 4 26 26Z"/><path d="M304 258q0-22 26-26q26 4 26 26Z"/>
+      <path d="M420 300V272h24q0-24 24-28q22 4 22 28h4V300Z"/>
+    </g>
+    <g fill="${SNOW}">
+      <path d="M106 258q20-26 40 0q-6-3-10-1q-5-4-10 0q-5-3-10 0q-5-2-10 1Z"/>
+      <path d="M238 258q0-50 62-58q62 8 62 58q-8-6-14-3q-10-30-48-34q-38 4-48 34q-6-3-14 3Z" opacity=".95"/>
+      <path d="M244 258q0-22 26-26q26 4 26 26q-6-5-12-3q-6-10-14-11q-8 1-14 11q-6-2-12 3Z"/>
+      <path d="M304 258q0-22 26-26q26 4 26 26q-6-5-12-3q-6-10-14-11q-8 1-14 11q-6-2-12 3Z"/>
+      <path d="M444 272q0-24 24-28q22 4 22 28q-6-4-11-2q-5-12-11-13q-8 1-13 13q-5-2-11 2Z"/>
+      <path d="M66 268h40v3H66ZM166 268h48v3h-48Z"/>
+    </g>
+    <path d="M66 296H494V400H66Z" fill="#0f2228"/>
+    <path d="M66 296H494v6q-60 4-120-2t-120 2t-120-2t-68 2Z" fill="${SNOW}" opacity=".85"/>
+  </g>
+  <rect x="30" y="356" width="500" height="18" rx="3" fill="#1a2a2a" stroke="${GO}" stroke-width="2"/>
+  <rect x="30" y="374" width="500" height="26" fill="#0f1c1e" stroke="${GO}" stroke-width="2"/>
+  <path d="M120 352h150l-8-14h-134Z" fill="#3a2414"/>
+  <path d="M130 338l8-22h56l6 22Z" fill="#ecdcb8" stroke="#3a2414" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M196 338l4-22h56l6 22Z" fill="#ecdcb8" stroke="#3a2414" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M142 334l5-14 5 14M156 334l5-14 5 14M170 334l4-14 4 14M210 334l4-14 4 14M224 334l4-14 4 14M238 334l4-14 4 14" fill="${NAR}" stroke="${NAR}" stroke-width="1"/>
+  <circle cx="160" cy="330" r="4.5" fill="#f3ede1" stroke="#b9ab8c"/><circle cx="232" cy="330" r="4.5" fill="#2b2622"/>
+  ${nar(298, 340, .85, true)}${nar(326, 344, .6)}
+  <circle cx="420" cy="290" r="70" fill="url(#yb-glow)"/>
+  <rect x="412" y="336" width="16" height="20" rx="2" fill="${NARD}"/><path d="M410 336h20" stroke="${GO}" stroke-width="3"/>
+  <path d="M420 212l36 66h-14l22 30h-16l22 30h-100l22-30h-16l22-30h-14Z" fill="#1f5a3e"/>
+  <path d="M420 212l-36 66h14l-22 30h16l-22 30h50V212Z" fill="#174a33"/>
+  <path d="M398 268q22 10 44-4M390 300q30 12 62-4M384 330q36 10 74-4" fill="none" stroke="${GO}" stroke-width="1.6" opacity=".9"/>
+  <g class="yb-isik"><circle cx="404" cy="272" r="3" fill="#ffd36b"/><circle cx="430" cy="270" r="3" fill="#ff8a7a"/><circle cx="398" cy="304" r="3" fill="#9fdcf0"/><circle cx="424" cy="306" r="3" fill="#ffd36b"/><circle cx="446" cy="300" r="3" fill="#ff8a7a"/><circle cx="392" cy="334" r="3" fill="#ffd36b"/><circle cx="420" cy="336" r="3" fill="#9fdcf0"/><circle cx="452" cy="330" r="3" fill="#ffd36b"/><circle cx="416" cy="242" r="2.6" fill="#9fdcf0"/></g>
+  <path d="M420 198l4 9 10 1-8 6 3 10-9-6-9 6 3-10-8-6 10-1Z" fill="${GO}"/>
+  <rect x="468" y="330" width="30" height="26" fill="${NAR}"/><path d="M468 341h30M483 330v26" stroke="${GO}" stroke-width="3"/><path d="M483 330q-10-10-12 0M483 330q10-10 12 0" fill="none" stroke="${GO}" stroke-width="2.5"/>
+</svg>`;
+
+  // Nişte asılı altın-nar süsü; altta narlı karolar
+  let ybTiles = '';
+  for (let i = 0; i < 4; i++) {
+    const x = 51 + i * 46;
+    ybTiles += `<rect x="${x - 21}" y="318" width="42" height="42" fill="#0e1f24" stroke="${GO}" stroke-width="1.5"/>
+      <path d="M${x - 21} 339L${x} 318L${x + 21} 339L${x} 360Z" fill="none" stroke="#3d6a66" stroke-width="1"/>${nar(x, 342, .55)}`;
+  }
+  const panoYB = `
+<svg viewBox="0 0 240 400" role="img" aria-hidden="true">
+  <defs>
+    <clipPath id="ybp-c"><path d="M12 398V150Q12 60 120 8Q228 60 228 150V398Z"/></clipPath>
+    <pattern id="ybp-tile" width="40" height="40" patternUnits="userSpaceOnUse"><image href="assets/yb-karo.svg" width="40" height="40"/></pattern>
+    <radialGradient id="ybp-shade" cx=".5" cy=".4" r=".62"><stop offset=".15" stop-color="#040c0e" stop-opacity="0"/><stop offset="1" stop-color="#040c0e" stop-opacity=".88"/></radialGradient>
+    <radialGradient id="ybp-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd780" stop-opacity=".55"/><stop offset="1" stop-color="#ffd780" stop-opacity="0"/></radialGradient>
+    <radialGradient id="ybp-top" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ff8a7a"/><stop offset=".55" stop-color="${NAR}"/><stop offset="1" stop-color="#6e1a1a"/></radialGradient>
+  </defs>
+  <g clip-path="url(#ybp-c)">
+    <path d="M0 0H240V400H0Z" fill="url(#ybp-tile)"/>
+    <path d="M0 0H240V400H0Z" fill="url(#ybp-shade)"/>
+    <circle class="kandil-glow" cx="120" cy="160" r="78" fill="url(#ybp-glow)"/>
+    <g class="yb-sus">
+      <path d="M120 8V112" stroke="${GD}" stroke-width="1.6" stroke-dasharray="4 3"/>
+      <rect x="111" y="110" width="18" height="12" rx="2" fill="${GO}"/><path d="M114 110q6-8 12 0" fill="none" stroke="${GO}" stroke-width="2"/>
+      <circle cx="120" cy="164" r="44" fill="url(#ybp-top)"/>
+      <path d="M78 156q42 16 84 0M80 176q40 14 80 0" fill="none" stroke="${GO}" stroke-width="3"/>
+      <g fill="${GO}">${[88, 104, 120, 136, 152].map((x) => `<circle cx="${x}" cy="${x === 120 ? 168 : 166}" r="2.4"/>`).join('')}</g>
+      <ellipse cx="104" cy="140" rx="10" ry="6" fill="#fff" opacity=".35" transform="rotate(-30 104 140)"/>
+    </g>
+    ${flake(52, 80, 1)}${flake(190, 120, .8)}${flake(60, 240, .7)}${flake(186, 230, 1.1)}
+    <g fill="${SNOW}" opacity=".6"><circle cx="80" cy="40" r="1.6"/><circle cx="170" cy="70" r="1.4"/><circle cx="40" cy="160" r="1.4"/><circle cx="210" cy="180" r="1.6"/><circle cx="150" cy="270" r="1.4"/><circle cx="96" cy="286" r="1.6"/></g>
+    <path d="M0 312H240V400H0Z" fill="${PINE}"/>
+    ${ybTiles}
+    <path d="M0 312H240" stroke="${GO}" stroke-width="3"/>
+    <path d="M0 306q30-8 60 0t60 0t60 0t60 0V312H0Z" fill="${SNOW}" opacity=".9"/>
+    <path d="M0 366H240" stroke="${GO}" stroke-width="3"/>
+    <g fill="${GO}">${Array.from({ length: 12 }, (_, i) => `<path d="M${i * 20 + 10} 372l6 8-6 8-6-8Z"/>`).join('')}</g>
+  </g>
+  <path d="M12 398V150Q12 60 120 8Q228 60 228 150V398Z" fill="none" stroke="${GO}" stroke-width="4"/>
+  <path d="M20 398V152Q20 68 120 18Q220 68 220 152V398" fill="none" stroke="#3d6a66" stroke-width="1.5"/>
+</svg>`;
+
+  return { hero, draw, trash, puzzle, watch, tavla, dama, kizma, uno, cook, spear, kimim, fisek, kelime, ters, pano, heroHW, panoHW, heroYB, panoYB };
 })();

@@ -21,36 +21,78 @@ const App = {
   set(k, v) { this.act({ t: 'set', k, v }); },
 };
 
-// ---------- Mevsimlik tema: Cadılar Bayramı ----------
-// Her cihaz kendi seçimini saklar. Seçim yoksa 24 Ekim – 2 Kasım arası kendiliğinden açık gelir.
+// ---------- Mevsimlik temalar: Yılbaşı ve Cadılar Bayramı ----------
+// Her cihaz kendi seçimini saklar. Seçim yoksa 1 Aralık – 6 Ocak arası Yılbaşı, 24 Ekim – 2 Kasım arası
+// Cadılar Bayramı kendiliğinden açılır. Bir mevsimde yapılan seçim o mevsim bitince unutulur.
 const TEMA_KEY = 'ikimiz:tema';
 const BAT_SVG = '<svg viewBox="-24 -8 48 22" aria-hidden="true"><path d="M0 0q-4-6-12-6q3 3 2 7q-4-3-9-1q5 2 6 7q3-4 8-3q2-3 5-4q3 1 5 4q5-1 8 3q1-5 6-7q-5-2-9 1q-1-4 2-7q-8 0-12 6Z" fill="currentColor"/></svg>';
+const TEMALAR = {
+  normal: { ad: 'Çini', icon: 'palette', renk: null, art: '' },
+  yb: { ad: 'Yılbaşı', icon: 'tree-evergreen', renk: '#0b1a1e', art: 'YB' },
+  hw: { ad: 'Cadılar Bayramı', icon: 'ghost', renk: '#120c1a', art: 'HW' },
+};
+const TEMA_SIRA = ['normal', 'yb', 'hw'];
 const Tema = {
-  get pref() { try { return localStorage.getItem(TEMA_KEY); } catch (e) { return null; } },
-  season() { const d = new Date(), m = d.getMonth(), g = d.getDate(); return (m === 9 && g >= 24) || (m === 10 && g <= 2); },
-  get on() { const p = this.pref; return p ? p === 'hw' : this.season(); },
+  // Bu günün mevsimi ve kimliği (seçimin hangi mevsimde yapıldığını ayırt etmek için yıl da var)
+  season() {
+    const d = new Date(), m = d.getMonth(), g = d.getDate(), y = d.getFullYear();
+    if (m === 11) return { tema: 'yb', id: 'yb' + y };
+    if (m === 0 && g <= 6) return { tema: 'yb', id: 'yb' + (y - 1) };
+    if ((m === 9 && g >= 24) || (m === 10 && g <= 2)) return { tema: 'hw', id: 'hw' + y };
+    return { tema: 'normal', id: 'yok' };
+  },
+  get pref() {
+    try {
+      const v = localStorage.getItem(TEMA_KEY);
+      if (!v) return null;
+      const [tema, id] = v.split('@');
+      if (!TEMALAR[tema]) return null;
+      // Eski kayıtlar (mevsimsiz) ve başka mevsimde yapılan seçimler bu mevsimi bastırmaz
+      const s = this.season();
+      if (s.tema !== 'normal' && id !== s.id) return null;
+      return tema;
+    } catch (e) { return null; }
+  },
+  get cur() { return this.pref || this.season().tema; },
+  get on() { return this.cur === 'hw'; },
   apply() {
-    const on = this.on;
-    document.documentElement.classList.toggle('hw', on);
-    const b = $('#btn-hw');
-    if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Çini temasına dön' : 'Cadılar Bayramı teması'; }
+    const cur = this.cur, t = TEMALAR[cur];
+    const root = document.documentElement;
+    for (const k of TEMA_SIRA) if (k !== 'normal') root.classList.toggle(k, k === cur);
+    const b = $('#btn-tema');
+    if (b) {
+      const next = TEMALAR[TEMA_SIRA[(TEMA_SIRA.indexOf(cur) + 1) % TEMA_SIRA.length]];
+      b.classList.toggle('on', cur !== 'normal');
+      b.innerHTML = `<i class="ph-light ph-${t.icon}"></i>`;
+      b.title = `Tema: ${t.ad} (sıradaki: ${next.ad})`;
+      b.setAttribute('aria-label', b.title);
+    }
     for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
       if (!m.dataset.orig) m.dataset.orig = m.content;
-      m.content = on ? '#120c1a' : m.dataset.orig;
+      m.content = t.renk || m.dataset.orig;
     }
-    const sky = $('#hw-sky');
-    if (on && !sky) document.body.append(h('div#hw-sky', { 'aria-hidden': 'true' }, [0, 1, 2].map(() => h('div.hw-bat', { html: BAT_SVG }))));
-    else if (!on) for (const s of document.querySelectorAll('#hw-sky')) s.remove();
+    for (const s of document.querySelectorAll('#hw-sky, #yb-sky')) if (s.id !== cur + '-sky') s.remove();
+    if (cur === 'hw' && !$('#hw-sky')) document.body.append(h('div#hw-sky', { 'aria-hidden': 'true' }, [0, 1, 2].map(() => h('div.hw-bat', { html: BAT_SVG }))));
+    if (cur === 'yb' && !$('#yb-sky')) {
+      // Rastgele değil, sabit dağılım: her açılışta aynı kar, iki cihazda da aynı his
+      const flakes = Array.from({ length: 42 }, (_, i) => {
+        const r = (n) => ((Math.sin(i * 12.9898 + n * 78.233) * 43758.5453) % 1 + 1) % 1;
+        const near = r(1) < .18;
+        const s = near ? 5 + r(2) * 3 : 2 + r(2) * 2.5;
+        return h('i', { style: `--x:${(r(3) * 100).toFixed(1)}vw;--s:${s.toFixed(1)}px;--o:${(near ? .85 : .35 + r(4) * .35).toFixed(2)};--b:${near ? 1 : 0}px;--d:${(near ? 11 + r(5) * 5 : 16 + r(5) * 12).toFixed(1)}s;--g:-${(r(6) * 28).toFixed(1)}s` });
+      });
+      document.body.append(h('div#yb-sky', { 'aria-hidden': 'true' }, flakes));
+    }
   },
   toggle() {
-    const next = !this.on;
-    try { localStorage.setItem(TEMA_KEY, next ? 'hw' : 'normal'); } catch (e) {}
+    const next = TEMA_SIRA[(TEMA_SIRA.indexOf(this.cur) + 1) % TEMA_SIRA.length];
+    try { localStorage.setItem(TEMA_KEY, next + '@' + this.season().id); } catch (e) {}
     this.apply();
     if (App.S) route(true);
-    toast(next ? 'Cadılar Bayramı teması açık' : 'Çini temasına dönüldü');
+    toast(next === 'normal' ? 'Çini temasına dönüldü' : `${TEMALAR[next].ad} teması açık`);
   },
 };
-const artFor = (k) => (Tema.on && ART[k + 'HW']) || ART[k];
+const artFor = (k) => ART[k + TEMALAR[Tema.cur].art] || ART[k];
 
 function freshState() {
   return { view: 'menu', names: ['', ''], chat: [], draw: { strokes: [], game: null } };
@@ -648,7 +690,7 @@ function askName() {
 
 function boot() {
   Tema.apply();
-  $('#btn-hw').onclick = () => Tema.toggle();
+  $('#btn-tema').onclick = () => Tema.toggle();
   $('#brand-rozet').innerHTML = ROZET_SVG;
   $('#top-rozet').innerHTML = ROZET_SVG;
   $('#btn-home').onclick = () => App.set('view', 'menu');
